@@ -24,7 +24,7 @@ Technical reference for how a sign becomes text in Ishara: capture, transport, m
 
 ```mermaid
 graph TB
-    A["Webcam Input"] --> B["MediaPipe Vision (Hand Landmarker)"]
+    A["Webcam Input"] --> B["MediaPipe Vision (Hand, Pose, and Face Landmarkers)"]
     B --> C["Hand Tracking (HandTracker)"]
     C --> D["WebSocket session"]
     D --> E["Pose vector per frame"]
@@ -55,10 +55,10 @@ graph LR
 ### 2.1 Capture & tracking (client)
 
 - Webcam access via `Video.tsx` and `getUserMedia()`.
-- `VisionEngine.ts` + `HandLandmarker.ts` run MediaPipe Hand Landmarker in `VIDEO` mode: up to 2 hands, 21 landmarks each (x, y, z).
+- `VisionEngine.ts` runs MediaPipe Hand, Pose, and Face landmarkers in `VIDEO` mode. Hand tracking supports up to 2 hands with 21 landmarks each (x, y, z), while selected pose and face landmarks provide body and facial context.
 - `HandTracker.ts` keeps left/right identity stable across frames by tracking wrist position and confirming with MediaPipe's handedness votes, so a hand doesn't "flip" mid-sign.
 - `FrameRecorder.ts` keeps a frame only if mean landmark motion exceeds a threshold, or 150 ms have passed since the last kept frame (a heartbeat) — this shortens the sequence without losing the sign's shape.
-- `FrameRecorder.ts` also strips each frame down to just the hand landmarks (see [Wire / matching format](#7-data-structures)) before it's sent as `landmarksJson`.
+- The disabled one-shot HTTP flow expects hand-only landmark arrays; live capture and recording preserve the hand, pose, and face frame data described in [Wire / matching format](#7-data-structures).
 
 ### 2.2 Request
 
@@ -116,7 +116,7 @@ confidence = voteShare * exp(-averageDistance) * 100   // 0-100
 
 ## 3. Live Translation Pipeline (WebSocket, Current)
 
-This is the only active translation mode right now. `liveTranslateService.ts` (`LiveTranslateSession`) streams landmarks over a WebSocket instead of a single timed HTTP request, reusing the same capture and normalization steps as above.
+This is the only active translation mode right now. `liveTranslateService.ts` (`LiveTranslateSession`) streams the full captured frame shape over a WebSocket instead of a single timed HTTP request. It normalizes hand, pose, and face landmarks into body-relative vectors for matching.
 
 - **Hold Detector** (`holdDetector.ts`) — flags moments where hand motion drops below a threshold, marking likely word boundaries.
 - **Hold Beam Matcher** (`signTrie.ts`) — indexes samples by their hold sequence in a trie; at each hold, it attempts to match the frames accumulated so far and can return a result mid-sign.
@@ -137,7 +137,7 @@ type LiveTranslateEvent =
 
 1. **Record** — `SignRecorder.tsx` uses the same capture/tracking flow as translation.
 2. **Label** — the recorder types the Arabic text; a Latin `word` id is derived automatically by transliteration. `dialect`, `category`, and `difficulty` are currently sent with fixed defaults (single dialect, `general`, `beginner`) — there's no picker for them in the current UI, though the schema already supports per-dialect variants and the `category`/`difficulty` enums (see the note in [Database Schema](#6-database-schema)).
-3. **Submit** — `POST /api/admin/signs/record`, JWT-authenticated, normalized into the same 126-D vectors.
+3. **Submit** — `POST /api/admin/signs/record`, JWT-authenticated, with the full frame shape used by live matching.
 4. **Store** — across the `word`, `sign_variants`, and `sample` tables (see [Database Schema](#6-database-schema)).
 5. **Invalidate** — the affected dialect's cache is cleared so the next translation request picks up the new sample.
 
@@ -147,7 +147,7 @@ type LiveTranslateEvent =
 
 | File                      | Responsibility                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------- |
-| `VisionEngine.ts`         | Coordinates MediaPipe models and the per-frame inference loop                   |
+| `VisionEngine.ts`         | Coordinates MediaPipe hand, pose, and face models and the per-frame inference loop |
 | `VisionFileset.ts`        | Loads/caches MediaPipe model + WASM files; handles GPU/CPU fallback             |
 | `HandLandmarker.ts`       | Wraps MediaPipe Hand Landmarker in `VIDEO` mode                                 |
 | `HandTracker.ts`          | Keeps left/right hand identity stable across frames                             |
@@ -158,7 +158,7 @@ type LiveTranslateEvent =
 | `signTrie.ts`             | Builds the hold-indexed trie and matches against it                             |
 | `dtwMatcher.ts`           | DTW with Sakoe-Chiba banding                                                    |
 | `holdDetector.ts`         | Detects stillness/hold events                                                   |
-| `poseVector.ts`           | Converts pose landmarks to vectors (for future pose-based matching)             |
+| `poseVector.ts`           | Converts hand, pose, and face landmarks into a normalized body-relative vector |
 | `frameDistance.ts`        | Euclidean distance between frame vectors                                        |
 
 ---
@@ -261,11 +261,11 @@ type Frame = {
 type Sequence = Frame[];
 ```
 
-This is the full per-frame detection output: both hands (screen-space **and** 3D world landmarks), a body pose, and a face with blendshape scores. Only the hand landmarks are used today — pose and face are captured but not yet fed into normalization, DTW, or storage.
+This is the full per-frame detection output: both hands (screen-space **and** 3D world landmarks), a body pose, and a face with blendshape scores. The live translation and recording pipelines store and use this full frame shape; the hold detector gives hands 65% of the movement weight, pose 15%, and face 20%.
 
 ### Wire / matching format
 
-`FrameRecorder` reduces the above to just the hand landmarks before a sequence is sent to the server or written to `sample.landmarks`:
+The live and recording paths send the full frame shape to the server. The matching vector derived from each frame includes both hands, relative wrist positions, mouth and nose positions, and a chest reference. The separate disabled one-shot HTTP translator still expects this older hand-only wire format:
 
 ```typescript
 type WireLandmark = { x: number; y: number; z?: number };

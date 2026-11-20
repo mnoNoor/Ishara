@@ -1,12 +1,13 @@
 ﻿# Ishara (إشارة)
 
-**Ishara** is an open platform for translating **Arabic Sign Language** into text. It tracks 3D hand landmarks from a webcam, stores community-contributed samples, and matches new signs against that library.
+**Ishara** is an open platform for translating **Arabic Sign Language** into text. It tracks 3D hand landmarks plus body-pose and face landmarks from a webcam, stores community-contributed samples, and matches new signs against that library.
 
 The project is in active early development. The current recognizer covers a small set of Arabic letters and is intended as a research and data-collection foundation, not a finished production translator.
 
 ## Features
 
-- **3D hand tracking** — MediaPipe Vision extracts 21 landmarks per hand (63 values with depth), supporting one- or two-handed signs.
+- **3D body and hand tracking** — MediaPipe Vision extracts 21 landmarks per hand (63 values with depth), supporting one- or two-handed signs, together with selected pose and face landmarks.
+- **Multi-modality matching** — live matching uses hand shape and position, shoulders and upper-body position, and face position. Hands have the greatest weight, with body and face providing additional context.
 - **Live translation** — a streaming WebSocket pipeline recognizes signs continuously as you sign, using hold detection to segment individual words in real time.
 - **Dialect-aware design** — the data model and matching pipeline are built around per-dialect variants. Development is currently focused on a single dialect (Syrian), with support for additional dialects planned for later.
 - **DTW-based matching** — sequences are compared with Dynamic Time Warping instead of a trained classifier, so a new sign can be matched from just a few recorded samples. The live pipeline pairs this with hold-based segmentation; a KNN-vote variant also exists for the one-shot HTTP endpoint (currently disabled, see below).
@@ -17,8 +18,8 @@ The project is in active early development. The current recognizer covers a smal
 
 ```mermaid
 flowchart LR
-  A[Webcam] --> B[MediaPipe Hand Landmarker]
-  B --> C[Track & normalize frames]
+  A[Webcam] --> B[MediaPipe Hand, Pose, and Face Landmarkers]
+  B --> C[Track and normalize frames]
   C --> D[WebSocket session]
   D --> E[Hold detection]
   E --> F[Beam match vs. trie / DTW fallback]
@@ -29,7 +30,7 @@ This README stays at a product level. Full algorithmic and architectural detail 
 
 ### Live translation (WebSocket)
 
-This is currently the only active translation mode. The user starts the camera, and the client streams normalized hand landmarks to the server over a WebSocket session. The server detects moments of stillness ("holds") to segment individual signs and matches them against a hold-indexed trie as they happen, falling back to a sliding-window DTW match for signs without a clear hold. The session emits `partial`, `final`, or `idle` events as the user signs, instead of waiting for a single request/response round trip.
+This is currently the only active translation mode. The user starts the camera, and the client streams normalized hand, pose, and face landmarks to the server over a WebSocket session. The server detects moments of stillness ("holds") using weighted movement from all available modalities, segments individual signs, and matches them against a hold-indexed trie. It falls back to a sliding-window DTW match for signs without a clear hold. The session emits `partial`, `final`, or `idle` events as the user signs, instead of waiting for a single request/response round trip.
 
 > A one-shot HTTP endpoint (`POST /api/translate/sign-to-text`, matching with DTW + KNN over recorded samples) also exists on the server, but is currently disabled on the client while the live-translation flow is developed further. Its algorithm is documented in [`docs/PipelineProcess.md`](docs/PipelineProcess.md) for reference.
 

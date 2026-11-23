@@ -195,10 +195,6 @@ export default function LiveTranslation() {
         )}
       </div>
 
-      <p className="text-center text-xs text-gray-500">
-        شغّل الكاميرا من الزر أسفل المعاينة، ثم اضغط "بدء الترجمة الحية".
-      </p>
-
       <div className="p-4 rounded-lg border border-gray-200 bg-white space-y-3">
         <div className="p-4 rounded-lg border border-gray-200 bg-white space-y-3">
           <div className="flex items-center justify-between">

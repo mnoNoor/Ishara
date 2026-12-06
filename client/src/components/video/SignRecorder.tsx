@@ -1,12 +1,19 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import Video, { type VideoHandle } from "./Video";
 import { transliterate } from "transliteration";
 import { DIALECTS } from "../../constants/dialects";
 import { apiRequest } from "../../utils/api";
+import { hasHand, toPayloadFrame, trimToHands } from "../vision/serialize";
+
+const COUNTDOWN_SECONDS = 3;
+const MAX_RECORDING_MS = 8000;
+const MIN_FRAMES_WITH_HAND = 8;
+const FRAME_COUNT_REFRESH_MS = 250;
 
 export default function SignRecorder() {
   const videoRef = useRef<VideoHandle>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [frameCount, setFrameCount] = useState(0);
   const [arabicText, setArabicText] = useState("");
   const [dialect] = useState<(typeof DIALECTS)[number]>("سورية");
@@ -22,18 +29,41 @@ export default function SignRecorder() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const handleStartRecording = () => {
-    videoRef.current?.startRecording();
-    setIsRecording(true);
-    setFrameCount(0);
-    setMessage(null);
-  };
-
-  const handleStopRecording = () => {
+  const handleStopRecording = useCallback(() => {
     videoRef.current?.stopRecording();
     setIsRecording(false);
-    const frames = videoRef.current?.getRecordedFrames();
-    setFrameCount(frames?.length ?? 0);
+    setFrameCount(videoRef.current?.getFrameCount() ?? 0);
+  }, []);
+
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown === 0) {
+      videoRef.current?.startRecording();
+      setCountdown(null);
+      setIsRecording(true);
+      return;
+    }
+    const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [countdown]);
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const counter = setInterval(
+      () => setFrameCount(videoRef.current?.getFrameCount() ?? 0),
+      FRAME_COUNT_REFRESH_MS,
+    );
+    const limit = setTimeout(handleStopRecording, MAX_RECORDING_MS);
+    return () => {
+      clearInterval(counter);
+      clearTimeout(limit);
+    };
+  }, [isRecording, handleStopRecording]);
+
+  const handleStartRecording = () => {
+    setMessage(null);
+    setFrameCount(0);
+    setCountdown(COUNTDOWN_SECONDS);
   };
 
   const handleSave = async () => {
@@ -45,10 +75,10 @@ export default function SignRecorder() {
       return;
     }
 
-    const frames = videoRef.current?.getRecordedFrames();
-    if (!frames || frames.length === 0) {
+    const frames = trimToHands(videoRef.current?.getRecordedFrames() ?? []);
+    if (frames.filter(hasHand).length < MIN_FRAMES_WITH_HAND) {
       setMessage({
-        text: "لم يتم تسجيل أي إطارات. سجل الإشارة أولاً.",
+        text: "لم تُرصد يدك بوضوح كافٍ. أعد التسجيل وأبقِ يدك ظاهرة.",
         type: "error",
       });
       return;
@@ -56,13 +86,11 @@ export default function SignRecorder() {
 
     const word = transliterate(arabicText.trim(), {}).toLowerCase();
 
-    const landmarksJson = frames;
-
     const payload = {
       word,
       arabicText: arabicText.trim(),
       dialect,
-      landmarksJson,
+      landmarksJson: frames.map(toPayloadFrame),
       videoUrl: "",
       category: "general",
       difficulty: "beginner",
@@ -77,10 +105,10 @@ export default function SignRecorder() {
 
       setMessage({ text: "تم حفظ الإشارة بنجاح ✅", type: "success" });
       setFrameCount(0);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
       setMessage({
-        text: error.message || "حدث خطأ أثناء الحفظ",
+        text: error instanceof Error ? error.message : "حدث خطأ أثناء الحفظ",
         type: "error",
       });
     } finally {
@@ -88,8 +116,10 @@ export default function SignRecorder() {
     }
   };
 
+  const busy = isRecording || countdown !== null;
+
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="w-full max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
       {message && (
         <div
           className={`fixed top-20 left-1/2 -translate-x-1/2 z-60
@@ -106,18 +136,13 @@ export default function SignRecorder() {
 
       <div className="relative rounded-xl overflow-hidden">
         <div className=" w-full">
-          <Video
-            ref={videoRef}
-            mode="record"
-            isActive={isRecording}
-            onFrame={() => {
-              if (isRecording) {
-                const frames = videoRef.current?.getRecordedFrames();
-                setFrameCount(frames?.length ?? 0);
-              }
-            }}
-          />
+          <Video ref={videoRef} mode="record" isActive={isRecording} />
         </div>
+        {countdown !== null && countdown > 0 && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 text-7xl font-extrabold text-white">
+            {countdown}
+          </div>
+        )}
         {isRecording && (
           <div className="absolute top-3 left-3 flex items-center gap-2 bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow">
             <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
@@ -151,10 +176,10 @@ export default function SignRecorder() {
         {!isRecording ? (
           <button
             onClick={handleStartRecording}
-            disabled={saving}
+            disabled={saving || countdown !== null}
             className="px-6 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 font-medium transition shadow-sm"
           >
-            بدء التسجيل
+            {countdown !== null ? "استعد..." : "بدء التسجيل"}
           </button>
         ) : (
           <button
@@ -166,7 +191,7 @@ export default function SignRecorder() {
         )}
         <button
           onClick={handleSave}
-          disabled={isRecording || frameCount === 0 || saving}
+          disabled={busy || frameCount === 0 || saving}
           className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium transition shadow-sm"
         >
           {saving ? "جاري الحفظ..." : "حفظ الإشارة"}
@@ -174,11 +199,13 @@ export default function SignRecorder() {
       </div>
 
       <div className="text-center text-sm text-gray-500">
-        {isRecording
-          ? `جاري التسجيل... تم تسجيل ${frameCount} إطار`
-          : frameCount > 0
-            ? `تم تسجيل ${frameCount} إطار. اضغط حفظ لتخزين الإشارة.`
-            : "ابدأ التسجيل"}
+        {countdown !== null
+          ? `سيبدأ التسجيل بعد ${countdown}...`
+          : isRecording
+            ? `جاري التسجيل... تم تسجيل ${frameCount} إطار`
+            : frameCount > 0
+              ? `تم تسجيل ${frameCount} إطار. اضغط حفظ لتخزين الإشارة.`
+              : "ابدأ التسجيل"}
       </div>
     </div>
   );

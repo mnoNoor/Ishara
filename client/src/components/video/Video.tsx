@@ -36,6 +36,7 @@ export interface VideoHandle {
   startRecording: () => void;
   stopRecording: () => void;
   getRecordedFrames: () => Sequence;
+  getFrameCount: () => number;
   startCamera: () => Promise<void>;
   stopCamera: () => void;
 }
@@ -111,6 +112,7 @@ const Video = forwardRef<VideoHandle, VideoProps>(
 
     const frameIndexRef = useRef(0);
     const lastFeedbackRef = useRef<number | null>(null);
+    const lastVideoTimeRef = useRef(-1);
 
     const animationRef = useRef<number>(0);
     const detectFrameRef = useRef<() => void>(() => {});
@@ -137,6 +139,8 @@ const Video = forwardRef<VideoHandle, VideoProps>(
     }, []);
 
     const detectFrame = useCallback(() => {
+      animationRef.current = requestAnimationFrame(detectFrameRef.current);
+
       const video = videoRef.current;
       const canvas = canvasRef.current;
       const engine = engineRef.current;
@@ -148,9 +152,13 @@ const Video = forwardRef<VideoHandle, VideoProps>(
         !engine.ready ||
         video.readyState < 2
       ) {
-        animationRef.current = requestAnimationFrame(detectFrameRef.current);
         return;
       }
+
+      if (video.currentTime === lastVideoTimeRef.current) {
+        return;
+      }
+      lastVideoTimeRef.current = video.currentTime;
 
       if (
         canvas.width !== video.videoWidth ||
@@ -168,7 +176,13 @@ const Video = forwardRef<VideoHandle, VideoProps>(
       }
 
       const now = performance.now();
-      const frame = engine.detect(video, now, video.currentTime);
+      let frame: VisionFrame;
+      try {
+        frame = engine.detect(video, now, video.currentTime);
+      } catch (err) {
+        console.error("Vision detection failed:", err);
+        return;
+      }
 
       drawingLayerRef.current?.clear(canvas.width, canvas.height);
       drawingLayerRef.current?.drawAll({
@@ -234,8 +248,6 @@ const Video = forwardRef<VideoHandle, VideoProps>(
           }
         }
       }
-
-      animationRef.current = requestAnimationFrame(detectFrameRef.current);
     }, [mode, isActive, onFrame, referenceLandmarks, feedbackThreshold]);
 
     useEffect(() => {
@@ -246,6 +258,7 @@ const Video = forwardRef<VideoHandle, VideoProps>(
       if (stream && engineReady) {
         frameIndexRef.current = 0;
         lastFeedbackRef.current = null;
+        lastVideoTimeRef.current = -1;
         animationRef.current = requestAnimationFrame(detectFrameRef.current);
       } else {
         cancelAnimationFrame(animationRef.current);
@@ -283,6 +296,9 @@ const Video = forwardRef<VideoHandle, VideoProps>(
       },
       getRecordedFrames() {
         return frameRecorderRef.current.getFrames();
+      },
+      getFrameCount() {
+        return frameRecorderRef.current.getFrameCount();
       },
       async startCamera() {
         if (stream) return;

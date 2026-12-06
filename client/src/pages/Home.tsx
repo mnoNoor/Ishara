@@ -2,24 +2,27 @@ import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { apiRequest } from "../utils/api";
 
+type Stats = {
+  signs: number | null;
+  variants: number | null;
+  accuracy: number | null;
+};
+
+const show = (value: number | null, suffix = "") =>
+  value === null ? "—" : `${value}${suffix}`;
+
 export default function Home() {
-  const [stats, setStats] = useState({
-    signs: 0,
-    variants: 0,
-    accuracy: 0,
+  const [stats, setStats] = useState<Stats>({
+    signs: null,
+    variants: null,
+    accuracy: null,
   });
 
   useEffect(() => {
-    apiRequest<{ signs: number; variants: number; accuracy: number }>(
-      "/dictionary/stats",
-    )
+    apiRequest<Stats>("/dictionary/stats")
       .then((data) => setStats(data))
       .catch(() => {
-        setStats({
-          signs: 28,
-          variants: 162,
-          accuracy: 92.8,
-        });
+        setStats({ signs: null, variants: null, accuracy: null });
       });
   }, []);
 
@@ -41,19 +44,19 @@ export default function Home() {
           <div className="mt-8 grid grid-cols-3 gap-4 max-w-md mx-auto">
             <div className="bg-white p-4 rounded-xl shadow-sm">
               <div className="text-2xl font-bold text-blue-600">
-                {stats.signs}
+                {show(stats.signs)}
               </div>
               <div className="text-sm text-gray-500">إشارة أساسية</div>
             </div>
             <div className="bg-white p-4 rounded-xl shadow-sm">
               <div className="text-2xl font-bold text-blue-600">
-                {stats.variants}
+                {show(stats.variants)}
               </div>
               <div className="text-sm text-gray-500">عينة مسجلة</div>
             </div>
             <div className="bg-white p-4 rounded-xl shadow-sm">
               <div className="text-2xl font-bold text-green-600">
-                {stats.accuracy}%
+                {show(stats.accuracy, "%")}
               </div>
               <div className="text-sm text-gray-500">دقة الترجمة</div>
             </div>
@@ -84,8 +87,12 @@ export default function Home() {
             </h3>
             <p className="text-yellow-700 mt-2">
               المشروع في بداياته. حالياً يدعم
-              <strong> 28 حرفاً عربياً </strong>
-              بدقة <strong>92.8%</strong>
+              <strong> {show(stats.signs)} إشارة </strong>
+              {stats.accuracy !== null && (
+                <>
+                  بدقة <strong>{stats.accuracy}%</strong>
+                </>
+              )}
             </p>
             <Link
               to="/about"

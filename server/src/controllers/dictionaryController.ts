@@ -8,7 +8,6 @@ export const getDictionary = async (req: Request, res: Response) => {
   try {
     const dictionary = await db.select().from(words);
     res.json(dictionary);
-    console.log(dictionary);
   } catch (error) {
     console.error("Error fetching dictionary:", error);
     res.status(500).json({ error: "Internal Server Error" });
@@ -24,8 +23,8 @@ export const getDictionaryStats = async (req: Request, res: Response) => {
 
     res.json({
       signs: wordStats.count,
-      variants: variantStats.totalSamples,
-      accuracy: 92.8,
+      variants: Number(variantStats.totalSamples ?? 0),
+      accuracy: null,
     });
   } catch (error) {
     console.error("Error fetching dictionary stats:", error);

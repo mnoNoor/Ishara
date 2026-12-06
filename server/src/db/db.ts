@@ -8,4 +8,7 @@ if (!DBkey) {
 }
 
 const client = postgres(DBkey);
-export const db = drizzle(client, { schema, logger: true });
+export const db = drizzle(client, {
+  schema,
+  logger: process.env.DB_LOGGER === "true",
+});

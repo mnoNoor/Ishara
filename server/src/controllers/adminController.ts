@@ -3,7 +3,7 @@ import { eq, and, sql } from "drizzle-orm";
 
 import { db } from "../db/db.js";
 import { words, signVariants, sample, signRecorders } from "../db/schema.js";
-import { clearTranslationCache } from "../services/translateService.js";
+import { clearDialectIndexCache } from "../services/signTrie.js";
 import { AuthRequest } from "../middleware/auth.js";
 
 export async function recordSign(req: AuthRequest, res: Response) {
@@ -127,7 +127,7 @@ export async function recordSign(req: AuthRequest, res: Response) {
       }
     });
 
-    clearTranslationCache(dialect);
+    clearDialectIndexCache(dialect);
 
     res.status(201).json({
       message: "sign recorded successfully",

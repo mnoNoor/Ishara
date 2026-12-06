@@ -127,7 +127,7 @@ export async function buildDialectIndex(
     dtwFallback,
     periodicMotion,
   };
-  cache.set(cacheKey, index);
+  if (samples.length > 0) cache.set(cacheKey, index);
 
   console.log(
     `🌳 فهرس "${dialect}": ${singleHold.length} حرف مفرد (single-hold)، ${segmented.length} إشارة متعددة الـ holds، ${dtwFallback.length} على مسار DTW الاحتياطي، ${periodicMotion.length} حركة دورية`,
@@ -267,7 +267,10 @@ export class HoldBeamMatcher {
     const complete = this.alive.filter((c) => c.holds.length === this.depth);
     const stillLonger = this.alive.filter((c) => c.holds.length > this.depth);
 
-    if (complete.length === 1 && stillLonger.length === 0) {
+    if (
+      new Set(complete.map((c) => c.arabicText)).size === 1 &&
+      stillLonger.length === 0
+    ) {
       return { best: bestInfo, status: "final" };
     }
 

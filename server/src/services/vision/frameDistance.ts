@@ -27,68 +27,54 @@ function averageLandmarkDistance(
   return total / current.length;
 }
 
-interface ModalChange {
-  distance: number;
-  available: boolean;
+function handsOf(frame: Frame): LandmarkSet[] {
+  const hands: LandmarkSet[] = [];
+  if (frame.hands.left) hands.push(frame.hands.left.landmarks);
+  if (frame.hands.right) hands.push(frame.hands.right.landmarks);
+  return hands.sort((a, b) => (a[0]?.x ?? 0) - (b[0]?.x ?? 0));
 }
 
-function calculateModalChange(
+function modalChange(
   current: LandmarkSet | null,
   previous: LandmarkSet | null,
-): ModalChange {
-  const currentPresent = current !== null;
-  const previousPresent = previous !== null;
-
-  if (currentPresent !== previousPresent) {
-    return { distance: Infinity, available: true };
-  }
-  if (!currentPresent || !previousPresent) {
-    return { distance: 0, available: false };
-  }
-
-  const distance = averageLandmarkDistance(current, previous);
-  if (distance === null) return { distance: 0, available: false };
-  return { distance, available: true };
+): number | null {
+  if (!current || !previous) return null;
+  return averageLandmarkDistance(current, previous);
 }
 
 export function frameDistance(current: Frame, previous: Frame): number {
-  const leftHand = calculateModalChange(
-    current.hands.left?.landmarks ?? null,
-    previous.hands.left?.landmarks ?? null,
-  );
-  const rightHand = calculateModalChange(
-    current.hands.right?.landmarks ?? null,
-    previous.hands.right?.landmarks ?? null,
-  );
-  const pose = calculateModalChange(
-    current.pose?.landmarks ?? null,
-    previous.pose?.landmarks ?? null,
-  );
-  const face = calculateModalChange(
-    current.face?.landmarks ?? null,
-    previous.face?.landmarks ?? null,
-  );
+  const currentHands = handsOf(current);
+  const previousHands = handsOf(previous);
+  if (currentHands.length !== previousHands.length) return Infinity;
 
   let weightedDistance = 0;
   let totalWeight = 0;
 
-  if (leftHand.available) {
-    weightedDistance += leftHand.distance * (HAND_WEIGHT / 2);
+  for (let i = 0; i < currentHands.length; i++) {
+    const distance = averageLandmarkDistance(currentHands[i], previousHands[i]);
+    if (distance === null) continue;
+    weightedDistance += distance * (HAND_WEIGHT / 2);
     totalWeight += HAND_WEIGHT / 2;
   }
-  if (rightHand.available) {
-    weightedDistance += rightHand.distance * (HAND_WEIGHT / 2);
-    totalWeight += HAND_WEIGHT / 2;
-  }
-  if (pose.available) {
-    weightedDistance += pose.distance * POSE_WEIGHT;
+
+  const pose = modalChange(
+    current.pose?.landmarks ?? null,
+    previous.pose?.landmarks ?? null,
+  );
+  if (pose !== null) {
+    weightedDistance += pose * POSE_WEIGHT;
     totalWeight += POSE_WEIGHT;
   }
-  if (face.available) {
-    weightedDistance += face.distance * FACE_WEIGHT;
+
+  const face = modalChange(
+    current.face?.landmarks ?? null,
+    previous.face?.landmarks ?? null,
+  );
+  if (face !== null) {
+    weightedDistance += face * FACE_WEIGHT;
     totalWeight += FACE_WEIGHT;
   }
 
-  if (totalWeight === 0) return Infinity; // لا يوجد شيء نقارنه = اعتبرها تغيّر إجباري
+  if (totalWeight === 0) return Infinity;
   return weightedDistance / totalWeight;
 }

@@ -118,9 +118,9 @@ export class LiveTranslateSession {
       this.lastFinal.word === result.word &&
       now - this.lastFinal.at < DUPLICATE_SUPPRESS_MS;
 
-    this.lastFinal = { word: result.word, at: now };
     if (isDuplicate) return;
 
+    this.lastFinal = { word: result.word, at: now };
     events.push({ type: "final", ...result });
   }
 
@@ -231,16 +231,6 @@ export class LiveTranslateSession {
       this.lastMotionAt = now;
       this.awaitMotion = false;
     }
-
-    // temporary debug logging
-    console.log("[live-debug]", {
-      signal: signal.type,
-      awaitMotion: this.awaitMotion,
-      depth: this.matcher.getDepth(),
-      periodicBusy,
-      handsPresent,
-      segmentActive: this.segmentActive,
-    });
 
     if (!this.awaitMotion) {
       this.dtwMatcher.pushFrame(frameToPoseVector(frame));

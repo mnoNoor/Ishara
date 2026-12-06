@@ -21,7 +21,7 @@ const DEFAULT_OPTIONS: Required<HoldDetectorOptions> = {
 };
 
 const REFERENCE_DT_MS = 66;
-const MIN_DT_MS = 1;
+const MIN_DT_MS = 16;
 
 export type HoldSignal =
   | { type: "confirmed"; event: HoldEvent }

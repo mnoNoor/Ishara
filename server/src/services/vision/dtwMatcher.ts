@@ -54,14 +54,12 @@ export interface DtwMatcherOptions {
   maxNormalizedDistance?: number;
   bandRadius?: number;
   minQueryFrames?: number;
-  evaluateEveryNFrames?: number;
 }
 
 const DEFAULT_DTW_OPTIONS: Required<DtwMatcherOptions> = {
   maxNormalizedDistance: 1.2,
   bandRadius: 15,
   minQueryFrames: 8,
-  evaluateEveryNFrames: 5,
 };
 
 export class DtwFallbackMatcher {
@@ -69,7 +67,6 @@ export class DtwFallbackMatcher {
   private readonly opts: Required<DtwMatcherOptions>;
   private readonly maxBufferLen: number;
   private buffer: number[][] = [];
-  private framesSinceEval = 0;
 
   constructor(templates: DtwTemplate[], options: DtwMatcherOptions = {}) {
     this.templates = templates;
@@ -81,19 +78,11 @@ export class DtwFallbackMatcher {
     this.maxBufferLen = longestTemplate * 2;
   }
 
-  pushFrame(vector: number[]): DtwMatchResult | null {
+  pushFrame(vector: number[]): void {
     this.buffer.push(vector);
     if (this.buffer.length > this.maxBufferLen) {
       this.buffer.shift();
     }
-
-    this.framesSinceEval += 1;
-    if (this.framesSinceEval < this.opts.evaluateEveryNFrames) {
-      return null;
-    }
-    this.framesSinceEval = 0;
-
-    return this.matchBuffered();
   }
 
   matchBuffered(): DtwMatchResult | null {
@@ -142,6 +131,5 @@ export class DtwFallbackMatcher {
 
   reset(): void {
     this.buffer = [];
-    this.framesSinceEval = 0;
   }
 }

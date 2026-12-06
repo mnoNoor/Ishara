@@ -39,12 +39,21 @@ export function classifySingleHold(
 
   const opts = { ...DEFAULT_OPTIONS, ...options };
 
-  const scored = templates
-    .map((t) => ({
-      template: t,
-      distance: euclideanDistance(vector, t.vector),
-    }))
-    .sort((a, b) => a.distance - b.distance);
+  const bestByWord = new Map<
+    string,
+    { template: SingleHoldTemplate; distance: number }
+  >();
+  for (const template of templates) {
+    const distance = euclideanDistance(vector, template.vector);
+    const current = bestByWord.get(template.arabicText);
+    if (!current || distance < current.distance) {
+      bestByWord.set(template.arabicText, { template, distance });
+    }
+  }
+
+  const scored = [...bestByWord.values()].sort(
+    (a, b) => a.distance - b.distance,
+  );
 
   const best = scored[0];
   if (best.distance > opts.maxDistance) return null;

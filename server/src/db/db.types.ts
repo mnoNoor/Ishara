@@ -8,7 +8,7 @@ export type Landmark = {
 
 export type HandData = {
   landmarks: Landmark[];
-  worldLandmarks: Landmark[];
+  worldLandmarks?: Landmark[];
 };
 
 export type FaceBlendshape = {
@@ -26,12 +26,12 @@ export type Frame = {
 
   pose: {
     landmarks: Landmark[];
-    worldLandmarks: Landmark[];
+    worldLandmarks?: Landmark[];
   } | null;
 
   face: {
     landmarks: Landmark[];
-    blendshapes: FaceBlendshape[];
+    blendshapes?: FaceBlendshape[];
   } | null;
 };
 

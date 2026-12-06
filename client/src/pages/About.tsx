@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 export default function About() {
   return (
-    <div className="max-w-6xl mx-auto px-4 py-12 space-y-12">
+    <div className="w-full max-w-6xl mx-auto px-4 py-12 space-y-12">
       <section className="text-center">
         <p className="text-4xl font-semibold text-blue-600 uppercase tracking-[0.2em]">
           عن المشروع

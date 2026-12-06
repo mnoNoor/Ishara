@@ -11,6 +11,12 @@ interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
 }
 
+const NO_REFRESH_ENDPOINTS = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh-token",
+];
+
 let refreshPromise: Promise<boolean> | null = null;
 
 async function tryRefreshToken(): Promise<boolean> {
@@ -36,7 +42,7 @@ export async function apiRequest<T>(
     ...rest,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -45,7 +51,7 @@ export async function apiRequest<T>(
   if (
     response.status === 401 &&
     retryOnUnauthorized &&
-    !endpoint.startsWith("/auth/")
+    !NO_REFRESH_ENDPOINTS.includes(endpoint)
   ) {
     if (!refreshPromise) {
       refreshPromise = tryRefreshToken().finally(() => {
@@ -62,7 +68,10 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     throw new Error(
-      data?.message || data?.error || "An error occurred while processing the request",
+      data?.message ||
+        data?.details?.[0]?.message ||
+        data?.error ||
+        "An error occurred while processing the request",
     );
   }
 

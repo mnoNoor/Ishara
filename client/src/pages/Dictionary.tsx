@@ -29,7 +29,7 @@ export default function Dictionary() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
+      <div className="flex items-center justify-center flex-1 bg-gray-50">
         <div className="text-center">
           <Loader2 className="w-12 h-12 animate-spin text-blue-500 mx-auto mb-4" />
           <p className="text-gray-600">جاري تحميل القاموس...</p>
@@ -40,7 +40,7 @@ export default function Dictionary() {
 
   if (error) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
+      <div className="flex items-center justify-center flex-1 bg-gray-50">
         <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center max-w-md">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
           <p className="text-red-700 font-medium">{error}</p>
@@ -50,7 +50,7 @@ export default function Dictionary() {
   }
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-blue-50 to-white py-8 px-4">
+    <div className="flex-1 bg-linear-to-b from-blue-50 to-white py-8 px-4">
       <div className="max-w-5xl mx-auto">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-gray-800 mb-2">القاموس</h1>

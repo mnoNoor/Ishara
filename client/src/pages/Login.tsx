@@ -25,8 +25,6 @@ const Login: React.FC = () => {
 
     if (!formData.password) {
       newErrors.password = "كلمة المرور مطلوبة";
-    } else if (formData.password.length < 6) {
-      newErrors.password = "كلمة المرور يجب أن تكون 6 أحرف على الأقل";
     }
 
     setErrors(newErrors);
@@ -55,7 +53,7 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-blue-50 to-indigo-100 p-4">
+    <div className="flex-1 flex items-center justify-center bg-linear-to-br from-blue-50 to-indigo-100 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 transition-all duration-300 hover:shadow-3xl">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-800">مرحباً بك</h1>
